@@ -138,7 +138,7 @@ npm test            # Jest
 npm run check       # all three
 ```
 
-`npm ci` points git at the repository's pre-commit hook (`../.githooks/pre-commit`), which runs these checks when files under `app/` are committed. GitHub Actions (`.github/workflows/app.yml` at the repository root) runs the same checks plus a debug APK build when `app/` changes.
+`npm ci` points git at the repository's pre-commit hook (`../.githooks/pre-commit`), which runs these checks when files under `app/` are committed. GitHub Actions (`.github/workflows/app.yml` at the repository root) runs the same checks when `app/` changes.
 
 ### Run in development
 
