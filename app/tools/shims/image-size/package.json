@@ -1,0 +1,6 @@
+{
+  "name": "image-size",
+  "version": "1.99.0-shim",
+  "main": "index.js",
+  "license": "MIT"
+}

@@ -1,0 +1,9 @@
+# Started by udev (90-alpha-cloud-disks.rules) when a USB disk comes or goes.
+[Unit]
+Description=Alpha Cloud: look for plugged-in disks
+After=alpha-diskd.service
+Requisite=alpha-diskd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/lib/alpha-cloud/alpha-diskd.py --poke

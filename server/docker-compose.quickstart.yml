@@ -1,0 +1,12 @@
+# Quick start on any Docker host: data in Docker volumes (no host folders or
+# permissions to prepare), one storage path, tiering off. Used by `make quickstart`.
+services:
+  alpha-cloud-backend:
+    volumes:
+      - quickstart-storage:/app/storage/hot
+      - quickstart-storage:/app/storage/cold
+      - quickstart-data:/app/data
+
+volumes:
+  quickstart-storage:
+  quickstart-data:

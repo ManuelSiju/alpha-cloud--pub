@@ -1,0 +1,25 @@
+# Installed by `make ctl` (part of make install / make update).
+[Unit]
+Description=Alpha Cloud plug-in disks (read-only mounts, backup helper)
+After=local-fs.target systemd-udevd.service
+Before=docker.service
+
+[Service]
+Type=simple
+EnvironmentFile=-@ALPHA_ROOT@/.env
+# BACKUP_DISK_LUKS (optional) lives here.
+EnvironmentFile=-@ALPHA_ROOT@/backend/.env
+Environment=ALPHA_APP_UID=1001
+ExecStart=/usr/bin/python3 -I /usr/local/lib/alpha-cloud/alpha-diskd.py
+Restart=on-failure
+RestartSec=3
+RuntimeDirectory=alpha-cloud
+RuntimeDirectoryPreserve=yes
+NoNewPrivileges=yes
+# No ProtectKernelModules/ProtectControlGroups/PrivateTmp/ProtectSystem here:
+# each gives the service its own mount namespace, and the disks it mounts
+# would then be invisible to the host and the backend container (an empty
+# folder in the app). Its mounts must land in the host's namespace.
+
+[Install]
+WantedBy=multi-user.target

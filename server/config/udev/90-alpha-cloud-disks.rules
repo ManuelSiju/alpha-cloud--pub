@@ -1,0 +1,4 @@
+# Installed by `make ctl`. Any USB disk plugged in or out: tell alpha-diskd to look.
+# It mounts new filesystems read-only (noexec,nosuid,nodev); nothing else happens
+# until someone taps a button in the app.
+ACTION=="add|remove", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", TAG+="systemd", RUN+="/usr/bin/systemctl --no-block start alpha-disk-scan.service"

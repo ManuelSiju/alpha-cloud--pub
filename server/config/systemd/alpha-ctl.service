@@ -1,0 +1,26 @@
+# Installed by `make ctl` (part of make install / make update).
+[Unit]
+Description=Alpha Cloud host helper (qBittorrent on/off only)
+After=docker.service tailscaled.service firewalld.service
+Wants=docker.service
+
+[Service]
+Type=simple
+Environment=ALPHA_ROOT=@ALPHA_ROOT@
+Environment=ALPHA_APP_UID=1001
+ExecStart=/usr/bin/python3 -I /usr/local/lib/alpha-cloud/alpha-ctl.py
+Restart=on-failure
+RestartSec=5
+# Only what the three commands need.
+NoNewPrivileges=yes
+ProtectHome=read-only
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RuntimeDirectory=alpha-cloud
+RuntimeDirectoryPreserve=yes
+
+[Install]
+WantedBy=multi-user.target

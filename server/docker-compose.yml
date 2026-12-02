@@ -1,0 +1,85 @@
+# Alpha Cloud core: runs on any Docker host (Linux, macOS, Windows).
+#   Quick start (loopback-only dev mode): make quickstart
+#   Home server (Linux): make install, which also adds docker-compose.extras.yml
+#   for the host helpers (plug-in disks, qBittorrent switch).
+services:
+  alpha-cloud-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    # Fixed name so `make` can keep the previous build for automatic rollback.
+    image: alpha-cloud-backend:latest
+    container_name: alpha-cloud-backend
+    restart: unless-stopped
+    # Secrets and preferences (PIN_SALT, TIERING_ENABLED, NODE_ENV, ...) come
+    # from backend/.env. Values under `environment:` below only pin container paths.
+    env_file:
+      - ./backend/.env
+    # Localhost only. Phones reach it through `tailscale serve` (HTTPS + verified
+    # identity), never directly. Docker bypasses host firewalls, so this matters.
+    ports:
+      - "127.0.0.1:3000:3000"
+      # Public share links only. Published to the internet by Tailscale Funnel
+      # on :10000 (`make funnel`); serves nothing but /s/... pages.
+      - "127.0.0.1:3001:3001"
+    # Host folders come from the top-level .env (written by make). With one
+    # storage path, STORAGE_COLD is the same folder as STORAGE_HOT.
+    # VOLUME_OPT is ":z" (SELinux relabel) only where SELinux enforces; make sets it.
+    volumes:
+      - ${STORAGE_HOT:-./data/hot}:/app/storage/hot${VOLUME_OPT:-}
+      - ${STORAGE_COLD:-./data/hot}:/app/storage/cold${VOLUME_OPT:-}
+      - ${ALPHA_DATA:-./data/app}:/app/data${VOLUME_OPT:-}
+    environment:
+      - PORT=3000
+      - PUBLIC_PORT=3001
+      - HOST=0.0.0.0
+      - DATABASE_PATH=/app/data/database.db
+      - LOG_DIR=/app/data/logs
+      - STORAGE_HOT=/app/storage/hot
+      - STORAGE_COLD=/app/storage/cold
+      # "single" when STORAGE_COLD is the same folder as STORAGE_HOT (make sets it).
+      - STORAGE_LAYOUT=${STORAGE_LAYOUT:-single}
+      - FACE_MODELS_PATH=/app/data/face-models
+      - QB_HOST=qbittorrent
+      - QB_PORT=8090
+      - TZ=${TZ:-UTC}
+    networks:
+      - alpha-cloud-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  qbittorrent:
+    # Pinned. Update deliberately: change the tag, then make update.
+    image: lscr.io/linuxserver/qbittorrent:5.3.0_v2.1.2-ls485
+    container_name: qbittorrent
+    # Off unless an admin turns it on (needs the alpha-ctl host helper);
+    # after a reboot it stays off. Only started through the "torrents" profile.
+    profiles: ["torrents"]
+    restart: "no"
+    ports:
+      - "127.0.0.1:8090:8090"   # web UI, reached through `tailscale serve` on :8443
+      - "6881:6881"             # torrent peers
+      - "6881:6881/udp"
+    environment:
+      # Same user as the backend (1001) so both can read/write the shared folders.
+      - PUID=1001
+      - PGID=1001
+      - TZ=${TZ:-UTC}
+      - WEBUI_PORT=8090
+    volumes:
+      - qbittorrent-config:/config
+      - ${STORAGE_HOT:-./data/hot}/torrents:/downloads${VOLUME_OPT:-}
+      - ${STORAGE_COLD:-./data/hot}/media:/completed${VOLUME_OPT:-}
+    networks:
+      - alpha-cloud-net
+
+volumes:
+  qbittorrent-config:
+
+networks:
+  alpha-cloud-net:
+    driver: bridge

@@ -1,0 +1,66 @@
+name: Server
+
+on:
+  push:
+    branches: [main]
+    paths: ['server/**', '.github/workflows/server.yml']
+  pull_request:
+    paths: ['server/**', '.github/workflows/server.yml']
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: server
+
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck -S warning scripts/*.sh
+      - run: make -n install >/dev/null   # Makefile parses
+      - run: python3 -I -m unittest discover -s scripts/tests -q
+
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: server/.nvmrc
+          cache: npm
+          cache-dependency-path: server/backend/package-lock.json
+      # Skip install scripts (TensorFlow download); build only SQLite for tests.
+      - run: npm ci --ignore-scripts
+      - run: npm rebuild better-sqlite3
+      - run: npm run check
+      - run: npm test
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t alpha-cloud-backend:ci backend
+      - name: Media pipeline (ffmpeg, sharp, thumbnails)
+        run: docker run --rm -v "$PWD/backend/scripts:/app/scripts:ro" alpha-cloud-backend:ci node scripts/smoke-media.js
+      - name: "Smoke test (core only: one storage path, no host helpers)"
+        run: |
+          docker run -d --name api -e NODE_ENV=development -e DEV_AUTH_BYPASS=true -e FACE_RECOGNITION=false \
+            -e DATABASE_PATH=/app/data/database.db -e LOG_DIR=/app/data/logs \
+            -e STORAGE_HOT=/app/storage/hot -e STORAGE_LAYOUT=single alpha-cloud-backend:ci
+          for i in $(seq 1 30); do
+            if docker exec api curl -fs http://localhost:3000/health; then
+              docker exec api curl -fs http://localhost:3000/api/v1/system/capabilities | grep -q '"plugInDisks":{"available":false'
+              test "$(docker exec api curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:3000/api/v1/disks/x/eject)" = 501
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs api
+          exit 1

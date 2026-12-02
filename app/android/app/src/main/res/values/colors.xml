@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sampled from src/assets/images/alphacloudapplogo.png -->
+    <color name="ic_launcher_background">#1B1F28</color>
+    <!-- Matches the app background (light theme) so launch has no colour flash. -->
+    <color name="launch_background">#F5F7FA</color>
+</resources>

@@ -1,0 +1,19 @@
+# Linux host extras, added by `make ctl` (part of make install / make update):
+# the alpha-ctl socket (qBittorrent on/off) and alpha-diskd (plug-in disks).
+# Without this file the core runs normally and the app hides these features.
+services:
+  alpha-cloud-backend:
+    volumes:
+      - /run/alpha-cloud/ctl:/run/alpha-cloud/ctl
+      # alpha-diskd: its socket, and the plug-in disks it mounts (rslave, so a
+      # disk mounted after the container started still shows up inside).
+      - /run/alpha-cloud/disk:/run/alpha-cloud/disk
+      - type: bind
+        source: /run/alpha-cloud/disks
+        target: /run/alpha-cloud/disks
+        bind:
+          propagation: rslave
+    # The group lets this container's user (1001) open the 0660 helper
+    # sockets. The Docker socket is never mounted here.
+    group_add:
+      - "${ALPHA_CTL_GID:?Run make ctl first}"
